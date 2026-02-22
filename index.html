@@ -1,0 +1,2514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crime Scene Response</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans', sans-serif;
+            overflow: hidden;
+            background: #000;
+            color: #fff;
+        }
+
+        #renderCanvas {
+            width: 100%;
+            height: 100vh;
+            display: block;
+            outline: none;
+            touch-action: none;
+        }
+
+        #ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            pointer-events: auto;
+        }
+
+        .start-screen h1 {
+            font-size: 42px;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+            font-weight: 700;
+        }
+
+        .start-screen .description {
+            max-width: 500px;
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .start-screen p {
+            font-size: 16px;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        .controls-box {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .controls-box h3 {
+            font-size: 14px;
+            margin-bottom: 15px;
+            letter-spacing: 1px;
+        }
+
+        .controls-box div {
+            font-size: 13px;
+            line-height: 2;
+        }
+
+        .start-btn {
+            background: #fff;
+            color: #000;
+            border: none;
+            padding: 18px 60px;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: 1px;
+            transition: transform 0.2s;
+        }
+
+        .start-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .objective-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            padding: 15px 20px;
+            border-left: 3px solid #fff;
+            max-width: 300px;
+        }
+
+        .objective-panel h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+
+        .objective-panel ul {
+            list-style: none;
+        }
+
+        .objective-panel li {
+            font-size: 13px;
+            padding: 5px 0;
+            color: #ddd;
+        }
+
+        .objective-panel li.completed {
+            color: #4ade80;
+            text-decoration: line-through;
+        }
+
+        .status-bar {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 20px;
+        }
+
+        .status-item {
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .inventory {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .inventory-slot {
+            background: rgba(0,0,0,0.7);
+            padding: 10px 15px;
+            border-left: 3px solid #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .inventory-slot .count {
+            font-weight: 700;
+            font-size: 18px;
+            min-width: 20px;
+        }
+
+        .inventory-slot .label {
+            font-size: 13px;
+            color: #ddd;
+        }
+
+        .tool-menu {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .tool-btn {
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+            border: 2px solid #fff;
+            padding: 10px 15px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tool-btn.active {
+            background: rgba(255,255,255,0.9);
+            color: #000;
+        }
+
+        .interaction-prompt {
+            position: absolute;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 600;
+            display: none;
+        }
+
+        .interaction-prompt.visible {
+            display: block;
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        .game-over h1 {
+            font-size: 48px;
+            margin-bottom: 30px;
+        }
+
+        .game-over .score {
+            font-size: 32px;
+            margin-bottom: 40px;
+        }
+
+        .mobile-interact-btn {
+            position: absolute;
+            bottom: 160px;
+            right: 30px;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.9);
+            border: 3px solid #000;
+            font-size: 24px;
+            font-weight: 700;
+            cursor: pointer;
+            pointer-events: auto;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mobile-interact-btn.visible {
+            display: flex;
+        }
+
+        #joystick-zone {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            width: 120px;
+            height: 120px;
+            z-index: 200;
+        }
+
+        /* Add some specific styles for the anxiety vibe */
+        .vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            box-shadow: 0 0 150px rgba(0,0,0,0.9) inset;
+            pointer-events: none;
+            z-index: 50;
+        }
+        
+        @keyframes flash-red-blue {
+            0% { background-color: rgba(255, 0, 0, 0.1); }
+            50% { background-color: rgba(0, 0, 255, 0.1); }
+            100% { background-color: rgba(255, 0, 0, 0.1); }
+        }
+
+        .screen-flash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 40;
+            animation: flash-red-blue 0.5s infinite;
+            opacity: 0.12;
+        }
+
+        /* Chat Interface */
+        .chat-overlay {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 600px;
+            height: 40vh;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid #fff;
+            display: none;
+            flex-direction: column;
+            z-index: 300;
+            font-family: 'Courier New', monospace;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .chat-overlay.visible {
+            display: flex;
+        }
+
+        .chat-header {
+            padding: 10px;
+            background: #222;
+            border-bottom: 1px solid #555;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-header h3 {
+            font-size: 16px;
+            color: #4ade80;
+            margin: 0;
+        }
+
+        .chat-close {
+            background: none;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        .chat-history {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message.npc {
+            align-self: flex-start;
+            background: rgba(255, 255, 255, 0.1);
+            border-left: 3px solid #4ade80;
+        }
+
+        .message.player {
+            align-self: flex-end;
+            background: rgba(0, 100, 255, 0.2);
+            border-right: 3px solid #0064ff;
+        }
+
+        .message.system {
+            align-self: center;
+            font-style: italic;
+            color: #aaa;
+            font-size: 12px;
+        }
+
+        .chat-input-area {
+            padding: 10px;
+            background: #111;
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input {
+            flex: 1;
+            background: #333;
+            border: 1px solid #555;
+            color: #fff;
+            padding: 8px;
+            font-family: inherit;
+        }
+
+        .chat-send {
+            background: #fff;
+            color: #000;
+            border: none;
+            padding: 0 20px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .chat-send:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* Dispatch Log */
+        .dispatch-log {
+            position: fixed;
+            top: 80px;
+            left: 20px;
+            width: 300px;
+            max-height: 200px;
+            overflow-y: auto;
+            background: rgba(0, 20, 40, 0.85);
+            border: 1px solid #334455;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            display: none; /* Hidden by default */
+            flex-direction: column;
+            gap: 6px;
+            pointer-events: none;
+            z-index: 90;
+            scrollbar-width: thin;
+            scrollbar-color: #4ade80 rgba(0,0,0,0.5);
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        
+        .dispatch-log.visible {
+            display: flex;
+        }
+
+        .dispatch-entry {
+            margin-bottom: 2px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            padding-bottom: 4px;
+            text-shadow: 0 1px 1px #000;
+        }
+        
+        .dispatch-time { 
+            color: #4ade80; 
+            font-weight: bold; 
+            margin-right: 8px; 
+        }
+        
+        .dispatch-text { 
+            color: #b0c4de;
+            line-height: 1.3; 
+        }
+
+        @keyframes loading {
+            0% { width: 0%; margin-left: 0; }
+            50% { width: 100%; margin-left: 0; }
+            100% { width: 0%; margin-left: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="renderCanvas"></canvas>
+    <div class="vignette"></div>
+    <div class="screen-flash"></div>
+    <div id="ui-overlay"></div>
+    <div id="dispatch-log" class="dispatch-log"></div>
+
+    <!-- React UI root for HUD / overlays -->
+    <div id="ui-root"></div>
+    
+    <!-- Chat Overlay UI -->
+    <div id="chat-overlay" class="chat-overlay">
+        <div class="chat-header">
+            <h3 id="chat-npc-name">Unknown</h3>
+            <button class="chat-close" onclick="window.endChat()">×</button>
+        </div>
+        <div id="chat-history" class="chat-history"></div>
+        <div class="chat-input-area">
+            <input type="text" id="chat-input" class="chat-input" placeholder="Type your response..." autocomplete="off">
+            <button id="chat-send" class="chat-send" onclick="window.sendChatMessage()">SEND</button>
+        </div>
+    </div>
+    
+    <script type="importmap">
+    {
+        "imports": {
+            "@babylonjs/core": "https://esm.sh/@babylonjs/core@8.0.0",
+            "@babylonjs/havok": "https://esm.sh/@babylonjs/havok@1.3.0"
+        }
+    }
+    </script>
+    
+    <script type="module">
+        import { Engine, Scene, Vector3, HemisphericLight, DirectionalLight, SpotLight, PointLight, ShadowGenerator, HavokPlugin, MeshBuilder, PBRMaterial, Color3, FreeCamera, KeyboardEventTypes, CubeTexture, Texture, DefaultRenderingPipeline, DynamicTexture, TransformNode, ParticleSystem, Sound } from '@babylonjs/core';
+        import HavokPhysics from '@babylonjs/havok';
+
+        // Swallow autoplay-related unhandled rejections so blocked audio doesn't crash/log errors
+        window.addEventListener('unhandledrejection', (event) => {
+            const reason = event.reason;
+            const msg = typeof reason === 'string'
+                ? reason
+                : (reason && (reason.message || reason.toString())) || '';
+
+            if (msg && msg.toLowerCase().includes('the request is not allowed by the user agent')) {
+                event.preventDefault();
+            }
+        });
+
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        // UI State
+        let gameState = {
+            started: false,
+            score: 0,
+            timeRemaining: 300,
+            objectives: [
+                { id: 'evidence', description: 'Secure all evidence (0/5)', completed: false, current: 0, total: 5 },
+                { id: 'victims', description: 'Provide medical aid (0/2)', completed: false, current: 0, total: 2 },
+                { id: 'tape', description: 'Set up crime scene tape', completed: false },
+                { id: 'civilians', description: 'Clear civilians from scene (0/3)', completed: false, current: 0, total: 3 },
+                { id: 'briefing', description: 'Brief with Sgt. Miller', completed: false }
+            ],
+            inventory: {
+                evidenceMarkers: 5,
+                medicalKits: 3,
+                sceneTape: 1
+            },
+            currentTool: 'evidence-bag',
+            nearbyObject: null,
+            isGameOver: false,
+            isChatting: false,
+            activeNpc: null,
+            breachWarningGiven: false,
+            hoverNpc: null
+        };
+
+        // DOM Elements
+        const canvas = document.getElementById('renderCanvas');
+        const uiOverlay = document.getElementById('ui-overlay');
+        const chatOverlay = document.getElementById('chat-overlay');
+        const chatHistory = document.getElementById('chat-history');
+        const chatInput = document.getElementById('chat-input');
+        const chatNpcName = document.getElementById('chat-npc-name');
+        const chatSendBtn = document.getElementById('chat-send');
+        const dispatchLog = document.getElementById('dispatch-log');
+
+        // Chat System
+        let conversationHistory = [];
+        let radioSystem = null;
+        let barkSystem = null;
+        // Track which NPC root is currently closest for interaction
+        let currentNearbyNpc = null;
+        // Highlight state for nearby interactables
+        let highlightedMesh = null;
+        let originalEmissiveColor = null;
+        let originalEmissiveIntensity = null;
+        let originalAlbedoColor = null;
+
+        /* Add radio subtitles style */
+        const style = document.createElement('style');
+        style.innerHTML = `
+            #radio-subtitles {
+                position: fixed;
+                top: 80px;
+                right: 20px;
+                background: rgba(0, 20, 40, 0.8);
+                color: #4ade80;
+                padding: 10px;
+                border: 1px solid #4ade80;
+                font-family: monospace;
+                font-size: 14px;
+                max-width: 300px;
+                opacity: 0;
+                transition: opacity 0.5s;
+                pointer-events: none;
+                z-index: 90;
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Add subtitle div to body
+        const subDiv = document.createElement('div');
+        subDiv.id = 'radio-subtitles';
+        document.body.appendChild(subDiv);
+
+        // TTS Helper
+        const playTTS = async (text, voiceId, mesh = null) => {
+            try {
+                // Visual feedback for radio
+                if (!mesh) {
+                    const ui = document.getElementById('radio-subtitles');
+                    if (ui) {
+                        ui.textContent = `DISPATCH: ${text}`;
+                        ui.style.opacity = 1;
+                        // Clear previous timeout if exists to prevent overlapping fades
+                        if (ui.timeout) clearTimeout(ui.timeout);
+                        ui.timeout = setTimeout(() => ui.style.opacity = 0, 5000 + (text.length * 50));
+                    }
+                    
+                    // Add to log
+                    if (radioSystem) radioSystem.log(text);
+                }
+
+                const result = await websim.textToSpeech({
+                    text: text,
+                    voice: voiceId
+                });
+                
+                if (mesh) {
+                    // 3D Sound attached to mesh
+                    const sound = new Sound("tts_" + Date.now(), result.url, mesh.getScene(), () => sound.play(), {
+                        spatialSound: true,
+                        maxDistance: 20,
+                        volume: 1.0,
+                        attachToMesh: mesh
+                    });
+                    sound.onEndedObservable.add(() => sound.dispose());
+                } else {
+                    // 2D Sound (Radio/System)
+                    const audio = new Audio(result.url);
+                    audio.volume = 0.5;
+                    try {
+                        const playPromise = audio.play();
+                        if (playPromise && typeof playPromise.then === 'function') {
+                            playPromise.catch(() => {
+                                // Ignore autoplay rejection; audio will not play until user interacts
+                            });
+                        }
+                    } catch (err) {
+                        console.warn('Audio play blocked by browser:', err);
+                    }
+                }
+            } catch (e) {
+                console.error("TTS Error:", e);
+            }
+        };
+
+        class ScenarioGenerator {
+            async generate() {
+                const ui = document.getElementById('ui-overlay');
+                ui.innerHTML = `
+                    <div class="start-screen">
+                        <h1>ANALYZING DISPATCH DATA...</h1>
+                        <div class="description"><p>Loading sector map and personnel profiles...</p></div>
+                        <div style="width: 200px; height: 4px; background: #333; margin-top: 20px;">
+                            <div style="width: 100%; height: 100%; background: #fff; animation: loading 2s infinite;"></div>
+                        </div>
+                    </div>
+                `;
+                
+                try {
+                    const completion = await websim.chat.completions.create({
+                        messages: [{
+                            role: "system",
+                            content: `Generate a crime scene scenario.
+                            Context: Urban night.
+                            Output JSON:
+                            {
+                                "briefing": "Short dispatch briefing for the officer (2 sentences).",
+                                "npcs": [
+                                    { "name": "string", "role": "cop" | "civilian", "personality": "string", "mood": "string", "voice": "string (elevenlabs ID or en-male/en-female)" }
+                                ],
+                                "evidenceCount": number (3-6),
+                                "victimCount": number (1-3)
+                            }
+                            Requirements:
+                            - 1 Senior Cop (Sgt), 2 Rookie Cops.
+                            - 2-3 Civilians (Witness/Suspect/Bystander).
+                            - Voices: Male Cop 'pNInz6obpgDQGcFmaJgB', Female Cop '21m00Tcm4TlvDq8ikWAM', Male Civ 'en-male', Female Civ 'en-female'.
+                            `
+                        }],
+                        json: true
+                    });
+                    return JSON.parse(completion.content);
+                } catch (e) {
+                    console.error("Scenario Gen Error", e);
+                    return {
+                        briefing: "Unit, we have a 10-10 in Sector 4. Secure the area and preserve evidence.",
+                        npcs: [
+                            { name: "Sgt. Miller", role: "cop", personality: "Gruff", mood: "Stressed", voice: "pNInz6obpgDQGcFmaJgB" },
+                            { name: "Officer Chen", role: "cop", personality: "Nervous", mood: "Anxious", voice: "21m00Tcm4TlvDq8ikWAM" },
+                            { name: "Witness", role: "civilian", personality: "Scared", mood: "Terrified", voice: "en-female" }
+                        ],
+                        evidenceCount: 5,
+                        victimCount: 2
+                    };
+                }
+            }
+        }
+
+        class RadioSystem {
+            constructor(staticSound, briefingText) {
+                this.active = false;
+                this.briefingText = briefingText;
+                this.interval = null;
+                this.isPlaying = false;
+                this.staticSound = staticSound;
+                this.lastContext = "";
+            }
+            
+            log(text) {
+                const log = document.getElementById('dispatch-log');
+                if (log) {
+                    const entry = document.createElement('div');
+                    entry.className = 'dispatch-entry';
+                    const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+                    entry.innerHTML = `<span class="dispatch-time">[DISPATCH]</span><span class="dispatch-text">${text}</span>`;
+                    log.appendChild(entry);
+                    log.scrollTop = log.scrollHeight;
+                }
+            }
+
+            start() {
+                this.active = true;
+                const log = document.getElementById('dispatch-log');
+                if(log) log.classList.add('visible');
+                
+                this.loop();
+                // Initial briefing
+                setTimeout(() => this.trigger('briefing'), 2000);
+            }
+
+            stop() {
+                this.active = false;
+                clearTimeout(this.interval);
+            }
+
+            async loop() {
+                if (!this.active) return;
+                
+                // Dynamic interval based on game tension (time remaining)
+                let baseDelay = 20000; // Increased to avoid spamming
+                if (gameState.timeRemaining < 60) baseDelay = 12000; // More frequent when time is running out
+                
+                const delay = Math.random() * baseDelay + 10000;
+                
+                this.interval = setTimeout(async () => {
+                    if (!this.active) return;
+                    
+                    // Only play if not chatting and not already playing
+                    if (!gameState.isChatting && !this.isPlaying) {
+                        this.isPlaying = true;
+                        await this.generateAndPlay();
+                        this.isPlaying = false;
+                    }
+                    this.loop(); 
+                }, delay);
+            }
+
+            async trigger(eventType) {
+                if (this.isPlaying && eventType !== 'briefing') return;
+                this.isPlaying = true;
+                
+                let systemPrompt = "";
+                let context = "";
+
+                if (eventType === 'briefing') {
+                    if (this.staticSound && this.staticSound.isReady()) {
+                        this.staticSound.play();
+                        await new Promise(r => setTimeout(r, 400));
+                    }
+                    await playTTS(this.briefingText || "Secure the scene.", "en-male");
+                    this.isPlaying = false;
+                    return;
+                } else {
+                    // Immediate response to gameplay events
+                    context = {
+                        evidence: "Unit reports evidence secured.",
+                        victim: "Medical assistance requested at scene.",
+                        tape: "Perimeter established.",
+                        cleared: "Civilians cleared from sector.",
+                        breach: "Civilian entering restricted area! Secure the perimeter!"
+                    }[eventType] || "Status update.";
+
+                    systemPrompt = `You are a police dispatcher. 
+                    Event: ${context}
+                    Time Remaining: ${gameState.timeRemaining} seconds.
+                    Task: Acknowledge the officer's action briefly with a 10-code or confirmation.
+                    Tone: Calm, urgent, radio-filtered.
+                    Max 10 words. JSON: { "transmission": "string" }`;
+                }
+
+                try {
+                    const completion = await websim.chat.completions.create({
+                        messages: [{
+                            role: "system",
+                            content: systemPrompt
+                        }],
+                        json: true
+                    });
+                    const result = JSON.parse(completion.content);
+                    if (result.transmission) {
+                        if (this.staticSound && this.staticSound.isReady()) {
+                            this.staticSound.play();
+                            await new Promise(r => setTimeout(r, 400));
+                        }
+                        await playTTS(result.transmission, "en-male");
+                    }
+                } catch(e) { console.error(e); }
+                
+                this.isPlaying = false;
+            }
+
+            async generateAndPlay() {
+                try {
+                    // Get current context for dynamic flavor
+                    const evidenceCount = gameState.objectives[0].current;
+                    const victimsHelped = gameState.objectives[1].current;
+                    const civsCleared = gameState.objectives[3].current;
+                    
+                    let urgency = "Normal";
+                    if (gameState.timeRemaining < 60) urgency = "High/Critical";
+                    
+                    const statusReport = `Progress: Evidence ${evidenceCount}/5, Victims ${victimsHelped}/2, Civilians Cleared ${civsCleared}/3. Time Remaining: ${gameState.timeRemaining}s. Urgency: ${urgency}`;
+
+                    // Tree of Thought / Persona Prompt
+                    const completion = await websim.chat.completions.create({
+                        messages: [{
+                            role: "system",
+                            content: `You are a police dispatch AI.
+                            Context: Night time crime scene, Sector 4.
+                            Status: ${statusReport}.
+                            Task: Generate a background radio transmission.
+                            Process:
+                            1. Consider themes: Perimeter check, Medical transport ETA, Suspect description, Logistics, Reminder of objectives, random city 911 calls.
+                            2. Choose one theme relevant to the Urgency.
+                            3. Draft a short, authentic police radio burst (use 10-codes, calm but urgent tone).
+                            4. Max 12 words.
+                            5. Respond with JSON: { "transmission": "string" }`
+                        }],
+                        json: true
+                    });
+                    
+                    const result = JSON.parse(completion.content);
+                    if (result.transmission) {
+                        // Play static burst then TTS
+                        if (this.staticSound && this.staticSound.isReady()) {
+                            this.staticSound.play();
+                            await new Promise(r => setTimeout(r, 400));
+                        }
+                        
+                        // Play with a "Dispatcher" voice
+                        await playTTS(result.transmission, "en-male");
+                    }
+                } catch (e) {
+                    console.error("Radio System Error", e);
+                }
+            }
+        }
+
+        class BarkSystem {
+            constructor(scene) {
+                this.scene = scene;
+                this.active = false;
+                this.barks = {
+                    civilian: [
+                        "I didn't do anything!", "Why is this happening?", "Can I go home now?", 
+                        "This is insane...", "Officer, please!", "My car is right there!",
+                        "I saw him run that way!", "Is that blood?", "Oh my god...", "Who called the cops?"
+                    ],
+                    cop: [
+                        "Back it up!", "Stay behind the tape!", "Clear the area!", 
+                        "We need forensics here!", "Watch your six.", "Nothing to see here.",
+                        "Move along!", "Secure that evidence.", "Dispatch, update?", "Eyes open."
+                    ]
+                };
+            }
+
+            start() {
+                this.active = true;
+                this.loop();
+            }
+
+            stop() { this.active = false; }
+
+            async loop() {
+                if (!this.active) return;
+                // Frequent barks for hectic atmosphere (3-7 seconds)
+                const delay = Math.random() * 4000 + 3000;
+                
+                setTimeout(async () => {
+                    if (!this.active) return;
+                    if (!gameState.isChatting) { // Don't bark over active conversation
+                        await this.bark();
+                    }
+                    this.loop();
+                }, delay);
+            }
+
+            async bark() {
+                const npcs = this.scene.meshes.filter(m => m.metadata && m.metadata.type === 'npc' && !m.metadata.hasLeft);
+                if (npcs.length === 0) return;
+                
+                // Prefer NPCs closer to player
+                const camera = this.scene.activeCamera;
+                const nearbyNPCs = npcs.filter(n => Vector3.Distance(n.position, camera.position) < 15);
+                if (nearbyNPCs.length === 0) return;
+
+                const npc = nearbyNPCs[Math.floor(Math.random() * nearbyNPCs.length)];
+                const role = npc.metadata.role || 'civilian';
+                const list = this.barks[role];
+                const text = list[Math.floor(Math.random() * list.length)];
+
+                // Show visual bubble
+                this.showBubble(npc, text);
+
+                // Play audio
+                // 30% chance to use LLM for variety, otherwise use preset text with TTS to save latency
+                if (Math.random() > 0.7) {
+                    this.generateDynamicBark(npc);
+                } else {
+                    playTTS(text, npc.metadata.voice || "en-female", npc);
+                }
+            }
+
+            async generateDynamicBark(npc) {
+                try {
+                    const completion = await websim.chat.completions.create({
+                        messages: [{
+                            role: "system",
+                            content: `Generate a 3-word shout for a ${npc.metadata.mood} ${npc.metadata.role} at a crime scene. No punctuation. JSON: {"shout": "string"}`
+                        }],
+                        json: true
+                    });
+                    const res = JSON.parse(completion.content);
+                    if (res.shout) {
+                        this.showBubble(npc, res.shout);
+                        // Using specific voices for barks
+                        playTTS(res.shout, npc.metadata.voice || "en-female", npc);
+                    }
+                } catch (e) {}
+            }
+
+            showBubble(mesh, text) {
+                // Create a dynamic texture plane
+                const scene = mesh.getScene();
+                const plane = MeshBuilder.CreatePlane("bark_" + Date.now(), {width: 3, height: 1}, scene);
+                plane.parent = mesh;
+                plane.position.y = 2.2;
+                plane.billboardMode = 7; // ALL
+
+                const dt = new DynamicTexture("dynamic texture", {width:512, height:128}, scene);
+                dt.hasAlpha = true;
+                
+                const ctx = dt.getContext();
+                ctx.font = "bold 48px monospace";
+                ctx.fillStyle = "rgba(0,0,0,0.6)";
+                ctx.fillRect(0, 0, 512, 128);
+                ctx.fillStyle = mesh.metadata.role === 'cop' ? "#4ade80" : "#ffffff";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, 256, 64);
+                dt.update();
+
+                const mat = new PBRMaterial("barkMat", scene);
+                mat.albedoTexture = dt;
+                mat.emissiveColor = new Color3(1,1,1);
+                mat.transparencyMode = 2;
+                mat.unlit = true;
+                plane.material = mat;
+
+                // Animate and destroy
+                let alpha = 1;
+                const obs = scene.onBeforeRenderObservable.add(() => {
+                    plane.position.y += 0.01;
+                    alpha -= 0.01;
+                    if (alpha <= 0) {
+                        scene.onBeforeRenderObservable.remove(obs);
+                        plane.dispose();
+                    }
+                });
+            }
+        }
+
+        window.startChat = (npcMesh) => {
+            if (gameState.isChatting) return;
+            
+            gameState.isChatting = true;
+            gameState.activeNpc = npcMesh;
+            
+            // Stop wandering
+            if (npcMesh.metadata.state === 'wandering') {
+                npcMesh.metadata.state = 'idle';
+            }
+            
+            // Release pointer lock
+            document.exitPointerLock();
+            
+            chatOverlay.classList.add('visible');
+            chatNpcName.textContent = npcMesh.metadata.name;
+            chatHistory.innerHTML = '';
+            chatInput.value = '';
+            chatInput.focus();
+
+            // Initial message based on role
+            conversationHistory = [];
+            let initialContext = "";
+            
+            // Context Awareness for Cops
+            let evidenceHint = "";
+            if (npcMesh.metadata.role === 'cop') {
+                const scene = npcMesh.getScene();
+                const evidence = scene.meshes.filter(m => m.metadata && m.metadata.type === 'evidence' && !m.metadata.secured);
+                if (evidence.length > 0) {
+                    const nearest = evidence.sort((a, b) => 
+                        Vector3.Distance(npcMesh.position, a.position) - Vector3.Distance(npcMesh.position, b.position)
+                    )[0];
+                    // Create a relative direction hint
+                    const dir = nearest.position.subtract(npcMesh.position).normalize();
+                    const cardinal = Math.abs(dir.x) > Math.abs(dir.z) ? (dir.x > 0 ? "East" : "West") : (dir.z > 0 ? "North" : "South");
+                    evidenceHint = `If asked about evidence, mention there might be something to the ${cardinal}.`;
+                } else {
+                    evidenceHint = "All evidence seems to be secured.";
+                }
+            }
+
+            if (npcMesh.metadata.role === 'civilian') {
+                initialContext = `You are approaching ${npcMesh.metadata.name}, a civilian at the crime scene. They seem ${npcMesh.metadata.mood}. Your goal is to get them to leave the scene for their safety.`;
+            } else {
+                initialContext = `You are approaching ${npcMesh.metadata.name}, a fellow officer. Coordinate with them. ${evidenceHint}`;
+            }
+            
+            addChatMessage('system', initialContext);
+            
+            // Allow input
+            chatInput.disabled = false;
+            chatSendBtn.disabled = false;
+        };
+
+        window.endChat = () => {
+            gameState.isChatting = false;
+            gameState.activeNpc = null;
+            chatOverlay.classList.remove('visible');
+            
+            // Refocus canvas for gameplay
+            canvas.focus();
+            if (!isMobile) {
+                canvas.requestPointerLock();
+            }
+        };
+
+        window.sendChatMessage = async () => {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            addChatMessage('player', text);
+            chatInput.value = '';
+            chatInput.disabled = true;
+            chatSendBtn.disabled = true;
+
+            const npc = gameState.activeNpc;
+            const npcData = npc.metadata;
+
+            // Build dynamic context string
+            const objectivesState = gameState.objectives.map(o => 
+                `- ${o.description}: ${o.completed ? 'COMPLETED' : 'INCOMPLETE'}`
+            ).join('\n');
+            
+            const inventoryState = `Officer Inventory: Evidence Bags: ${gameState.inventory.evidenceMarkers}, Med Kits: ${gameState.inventory.medicalKits}, Tape: ${gameState.inventory.sceneTape}`;
+
+            // Prepare conversation for LLM
+            const messages = [
+                {
+                    role: "system",
+                    content: `You are playing the role of ${npcData.name}, a ${npcData.role} at a chaotic crime scene in a video game. 
+                    
+                    User Info: Police Officer.
+                    Game State:
+                    ${objectivesState}
+                    ${inventoryState}
+                    
+                    Your Personality: ${npcData.personality}. 
+                    Your Mood: ${npcData.mood}.
+                    
+                    Context:
+                    ${npcData.role === 'civilian' ? 
+                    "You are stressed/angry. You might be trying to get a look at the body or look for a lost item. If the officer is polite, persuasive, or authoritative, agree to leave. If you agree to leave, include the tag [LEAVING] in your response. If refusing, complain." : 
+                    "You are a colleague. You know where evidence is. If the user asks about evidence or the situation, give them a hint based on your knowledge. If they end the conversation effectively or ask if you are good, include [BRIEFED] in response."}
+                    
+                    Instructions:
+                    1. Respond naturally to the user.
+                    2. React to the Game State (e.g. if they have no Med Kits and you are a cop, mention it).
+                    3. Keep responses short (under 2 sentences). 
+                    4. Be realistic/immersive.`
+                },
+                ...conversationHistory,
+                { role: "user", content: text }
+            ];
+
+            try {
+                // Show loading indicator
+                addChatMessage('system', "Thinking...");
+                
+                // Step-by-Step Logic for NPC
+                const systemPrompt = messages[0].content;
+                const reasoningPrompt = `
+                ${systemPrompt}
+                
+                Instructions:
+                1. Analyze the player's input.
+                2. Determine emotional reaction based on persona.
+                3. Formulate a response.
+                4. Strip any stage directions like *sighs* or (looks away) for the spoken output, but keep the tone in the text.
+                5. Respond with just the dialogue line.
+                `;
+                
+                messages[0].content = reasoningPrompt;
+
+                const completion = await websim.chat.completions.create({
+                    messages: messages,
+                });
+                
+                // Remove loading indicator
+                if (chatHistory.lastChild && chatHistory.lastChild.textContent === "Thinking...") {
+                    chatHistory.removeChild(chatHistory.lastChild);
+                }
+                
+                const response = completion.content;
+                conversationHistory.push({ role: "user", content: text });
+                conversationHistory.push({ role: "assistant", content: response });
+                
+                // Limit history to prevent context overflow
+                if (conversationHistory.length > 8) {
+                    conversationHistory = conversationHistory.slice(-8);
+                }
+                
+                // Process response
+                let cleanResponse = response;
+                
+                if (response.includes('[LEAVING]')) {
+                    cleanResponse = response.replace('[LEAVING]', '').trim();
+                    handleNpcLeaving(npc);
+                }
+                
+                if (response.includes('[BRIEFED]')) {
+                    cleanResponse = response.replace('[BRIEFED]', '').trim();
+                    handleBriefingComplete();
+                }
+
+                addChatMessage('npc', cleanResponse);
+                
+                // Trigger NPC TTS
+                // Clean brackets for TTS
+                const ttsText = cleanResponse.replace(/\[.*?\]/g, "").replace(/\(.*?\)/g, "").trim();
+                if (ttsText) {
+                    const voice = npcData.voice || "en-female";
+                    // Play 3D sound from NPC
+                    // Find the head mesh to attach to if possible, or just the root
+                    const sourceMesh = npc.getChildren().find(m => m.name.includes('head')) || npc;
+                    playTTS(ttsText, voice, sourceMesh);
+                }
+
+            } catch (err) {
+                console.error(err);
+                addChatMessage('system', "Connection error...");
+            }
+
+            if (gameState.isChatting) {
+                chatInput.disabled = false;
+                chatSendBtn.disabled = false;
+                chatInput.focus();
+            }
+        };
+
+        function addChatMessage(type, text) {
+            const div = document.createElement('div');
+            div.className = `message ${type}`;
+            div.textContent = text;
+            chatHistory.appendChild(div);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        function handleNpcLeaving(npc) {
+            if (npc.metadata.hasLeft) return;
+            npc.metadata.hasLeft = true;
+            npc.metadata.state = 'leaving';
+            
+            // Visual feedback - turn partially green/bright to indicate compliance
+            const bodyMesh = npc.getChildren().find(m => m.name.includes('body'));
+            if (bodyMesh && bodyMesh.material) {
+                bodyMesh.material.emissiveColor = new Color3(0.2, 1, 0.2);
+                bodyMesh.material.emissiveIntensity = 0.3;
+            }
+
+            setTimeout(() => {
+                window.endChat();
+                
+                // Update score and objectives immediately
+                gameState.score += 300;
+                const obj = gameState.objectives[3];
+                obj.current++;
+                obj.description = `Clear civilians from scene (${obj.current}/${obj.total})`;
+                if (obj.current >= obj.total) obj.completed = true;
+                updateUI();
+                
+                // NPC will be animated away in the render loop
+            }, 1500);
+        }
+
+        function handleBriefingComplete() {
+            const obj = gameState.objectives[4];
+            if (!obj.completed) {
+                obj.completed = true;
+                gameState.score += 500;
+                updateUI();
+            }
+        }
+        
+        // Handle Enter key in chat
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') window.sendChatMessage();
+        });
+
+        // Show start screen
+        showStartScreen();
+
+        function showStartScreen() {
+            uiOverlay.innerHTML = `
+                <div class="start-screen">
+                    <h1>CRIME SCENE RESPONSE</h1>
+                    <div class="description">
+                        <p>You are a first responder at an active crime scene. Secure evidence, provide medical aid to victims, and establish the perimeter before time runs out.</p>
+                        <div class="controls-box">
+                            <h3>CONTROLS</h3>
+                            <div>
+                                ${!isMobile ? `
+                                    • <strong>WASD</strong> - Move<br>
+                                    • <strong>Mouse</strong> - Look around<br>
+                                    • <strong>Shift</strong> - Sprint<br>
+                                    • <strong>1/2/3</strong> - Select tools<br>
+                                    • <strong>E</strong> - Interact
+                                ` : `
+                                    • <strong>Joystick</strong> - Move<br>
+                                    • <strong>Touch</strong> - Look around<br>
+                                    • <strong>Buttons</strong> - Tools & interact
+                                `}
+                            </div>
+                        </div>
+                        <div class="controls-box">
+                            <h3>OBJECTIVES</h3>
+                            <div>
+                                • Collect all evidence markers<br>
+                                • Provide medical aid to victims<br>
+                                • Secure the scene with tape<br>
+                                • Clear civilians & Brief with Sgt. Miller
+                            </div>
+                        </div>
+                    </div>
+                    <button class="start-btn" onclick="window.startGame()">START MISSION</button>
+                </div>
+            `;
+        }
+
+        function updateUI() {
+            if (!gameState.started || gameState.isGameOver) return;
+            
+            const minutes = Math.floor(gameState.timeRemaining / 60);
+            const seconds = gameState.timeRemaining % 60;
+            const timeDisplay = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+            let promptMessage = '';
+            if (gameState.nearbyObject) {
+                const obj = gameState.nearbyObject;
+                const tool = gameState.currentTool;
+                
+                // Add NPC prompt
+                if (obj === 'npc') {
+                    promptMessage = isMobile ? 'Tap interact to talk' : 'Press E to talk';
+                } else if (obj === 'evidence' && tool === 'evidence-bag') {
+                    promptMessage = isMobile ? 'Tap interact to place evidence marker' : 'Press E to place evidence marker';
+                } else if (obj === 'evidence') {
+                    promptMessage = 'Select Evidence (1)';
+                } else if (obj === 'victim' && tool === 'medical-kit') {
+                    promptMessage = isMobile ? 'Tap interact to provide aid' : 'Press E to provide medical aid';
+                } else if (obj === 'victim') {
+                    promptMessage = 'Select Medical (2)';
+                } else if (obj === 'tape-zone' && tool === 'scene-tape') {
+                    promptMessage = isMobile ? 'Tap interact to place tape' : 'Press E to place crime scene tape';
+                } else if (obj === 'tape-zone') {
+                    promptMessage = 'Select Tape (3)';
+                }
+            }
+
+            uiOverlay.innerHTML = `
+                <div class="objective-panel">
+                    <h3>OBJECTIVES</h3>
+                    <ul>
+                        ${gameState.objectives.map(obj => `
+                            <li class="${obj.completed ? 'completed' : ''}">
+                                ${obj.completed ? '☑' : '☐'} ${obj.description}
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+                <div class="status-bar">
+                    <div class="status-item">Time: ${timeDisplay}</div>
+                    <div class="status-item">Score: ${gameState.score}</div>
+                </div>
+                <div class="inventory">
+                    <div class="inventory-slot">
+                        <span class="count">${gameState.inventory.evidenceMarkers}</span>
+                        <span class="label">Evidence Markers</span>
+                    </div>
+                    <div class="inventory-slot">
+                        <span class="count">${gameState.inventory.medicalKits}</span>
+                        <span class="label">Medical Kits</span>
+                    </div>
+                    <div class="inventory-slot">
+                        <span class="count">${gameState.inventory.sceneTape}</span>
+                        <span class="label">Scene Tape</span>
+                    </div>
+                </div>
+                <div class="tool-menu">
+                    <button class="tool-btn ${gameState.currentTool === 'evidence-bag' ? 'active' : ''}" 
+                            onclick="window.selectTool('evidence-bag')">
+                        Evidence <span style="opacity:0.6">(1)</span>
+                    </button>
+                    <button class="tool-btn ${gameState.currentTool === 'medical-kit' ? 'active' : ''}"
+                            onclick="window.selectTool('medical-kit')">
+                        Medical <span style="opacity:0.6">(2)</span>
+                    </button>
+                    <button class="tool-btn ${gameState.currentTool === 'scene-tape' ? 'active' : ''}"
+                            onclick="window.selectTool('scene-tape')">
+                        Tape <span style="opacity:0.6">(3)</span>
+                    </button>
+                </div>
+                <div class="interaction-prompt ${promptMessage ? 'visible' : ''}">
+                    ${promptMessage}
+                </div>
+                ${isMobile && gameState.nearbyObject ? `
+                    <button class="mobile-interact-btn visible" onclick="window.interact()">E</button>
+                ` : ''}
+            `;
+        }
+
+        function showGameOver() {
+            uiOverlay.innerHTML = `
+                <div class="game-over">
+                    <h1>SCENARIO COMPLETE</h1>
+                    <div class="score">Final Score: ${gameState.score}</div>
+                    <button class="start-btn" onclick="location.reload()">Next Scenario</button>
+                </div>
+            `;
+        }
+
+        window.selectTool = (tool) => {
+            gameState.currentTool = tool;
+            updateUI();
+        };
+
+        window.startGame = async () => {
+            const generator = new ScenarioGenerator();
+            const scenarioData = await generator.generate();
+            
+            gameState.started = true;
+            // Update objectives based on generated data
+            gameState.objectives[0].total = scenarioData.evidenceCount;
+            gameState.objectives[0].description = `Secure all evidence (0/${scenarioData.evidenceCount})`;
+            gameState.inventory.evidenceMarkers = scenarioData.evidenceCount;
+            
+            gameState.objectives[1].total = scenarioData.victimCount;
+            gameState.objectives[1].description = `Provide medical aid (0/${scenarioData.victimCount})`;
+            
+            // Count civilians
+            const civCount = scenarioData.npcs.filter(n => n.role === 'civilian').length;
+            gameState.objectives[3].total = civCount;
+            gameState.objectives[3].description = `Clear civilians from scene (0/${civCount})`;
+
+            uiOverlay.innerHTML = '<div>Initializing Environment...</div>';
+            
+            // Ensure canvas has focus for keyboard inputs
+            canvas.focus();
+            
+            const engine = new Engine(canvas, true);
+            const scene = new Scene(engine);
+            
+            // Set slightly brighter ambient color for visibility (Fixing "too dark")
+            scene.clearColor = new Color3(0.05, 0.05, 0.1); // Slightly lighter night sky
+            scene.ambientColor = new Color3(0.4, 0.4, 0.5); // Brighter ambient
+
+            // Audio Setup - Volume reduced
+            const sirenSound = new Sound("siren", "siren.mp3", scene, null, { loop: true, autoplay: true, volume: 0.015 }); // Further reduced
+            const cityAmbience = new Sound("ambience", "city_ambience.mp3", scene, null, { loop: true, autoplay: true, volume: 0.15 });
+            const radioStatic = new Sound("radio_static", "police_radio.mp3", scene, null, { loop: false, autoplay: false, volume: 0.05 });
+            
+            // Start Radio System
+            radioSystem = new RadioSystem(radioStatic, scenarioData.briefing);
+            radioSystem.start();
+            
+            // Start Bark System
+            barkSystem = new BarkSystem(scene);
+            barkSystem.start();
+
+            // Initialize Havok physics
+            const havokInstance = await HavokPhysics();
+            const havokPlugin = new HavokPlugin(true, havokInstance);
+            scene.enablePhysics(new Vector3(0, -9.81, 0), havokPlugin);
+
+            // Camera
+            const camera = new FreeCamera('camera', new Vector3(0, 1.7, -5), scene);
+            camera.attachControl(canvas, true);
+            
+            // Remove default inputs so we can fully control WASD + mouse ourselves
+            camera.inputs.removeByType("FreeCameraKeyboardMoveInput");
+            camera.inputs.removeByType("FreeCameraMouseInput");
+            
+            camera.speed = 0.25; // Faster movement
+            camera.angularSensibility = 1000;
+            camera.minZ = 0.1;
+
+            // Environment
+            // Skybox - Night time
+            const skybox = MeshBuilder.CreateBox("skyBox", { size: 1000 }, scene);
+            const skyboxMaterial = new PBRMaterial("skyBox", scene);
+            skyboxMaterial.backFaceCulling = false;
+            // Use a dark color instead of texture for anxiety/void feel if texture fails, but try to keep texture
+            skyboxMaterial.reflectionTexture = new CubeTexture("https://playground.babylonjs.com/textures/skybox", scene);
+            skyboxMaterial.reflectionTexture.coordinatesMode = Texture.SKYBOX_MODE;
+            skyboxMaterial.microSurface = 0.7;
+            skyboxMaterial.albedoColor = new Color3(0.02, 0.02, 0.05); // Dark blue/black
+            skybox.material = skyboxMaterial;
+
+            // Fog - reduced for better visibility
+            scene.fogMode = Scene.FOGMODE_EXP2;
+            scene.fogDensity = 0.015; 
+            scene.fogColor = new Color3(0.1, 0.1, 0.15);
+
+            // Lighting - Hectic Police Lights - Brightened
+            const ambientLight = new HemisphericLight('ambientLight', new Vector3(0, 1, 0), scene);
+            ambientLight.intensity = 1.5; // Further Boosted for better visibility
+
+            // Main light for shadows (Moonlight)
+            const sunLight = new DirectionalLight("sunLight", new Vector3(-0.5, -1, -0.5), scene);
+            sunLight.position = new Vector3(20, 50, 20);
+            sunLight.intensity = 2.0; // Boosted
+            sunLight.diffuse = new Color3(0.5, 0.5, 0.7); // Blueish tint, clearer
+
+            // Flashing Red Light
+            const redLight = new SpotLight("redLight", new Vector3(10, 2, 10), new Vector3(0, -0.5, 1), Math.PI / 2, 20, scene);
+            redLight.diffuse = new Color3(1, 0, 0);
+            redLight.intensity = 50;
+            
+            // Flashing Blue Light
+            const blueLight = new SpotLight("blueLight", new Vector3(-10, 2, -10), new Vector3(0, -0.5, -1), Math.PI / 2, 20, scene);
+            blueLight.diffuse = new Color3(0, 0, 1);
+            blueLight.intensity = 50;
+
+            // Animate Lights
+            let alpha = 0;
+            scene.registerBeforeRender(() => {
+                alpha += 0.1;
+                redLight.intensity = (Math.sin(alpha * 10) + 1) * 30; // Fast strobe
+                blueLight.intensity = (Math.cos(alpha * 10) + 1) * 30;
+                
+                redLight.position.x = Math.sin(alpha) * 15;
+                blueLight.position.x = Math.cos(alpha) * 15;
+                
+                // Camera shake for anxiety
+                camera.rotation.z = Math.sin(alpha * 5) * 0.002; 
+            });
+
+            // Shadow generator
+            const shadowGenerator = new ShadowGenerator(2048, sunLight);
+            shadowGenerator.useBlurExponentialShadowMap = true;
+            shadowGenerator.blurKernel = 32;
+            shadowGenerator.darkness = 0.4;
+
+            // Ground with PBR material
+            const ground = MeshBuilder.CreateGround('ground', { width: 50, height: 50, subdivisions: 32 }, scene);
+            const groundMat = new PBRMaterial('groundMat', scene);
+            groundMat.albedoColor = new Color3(0.15, 0.15, 0.16);
+            groundMat.metallic = 0.0;
+            groundMat.roughness = 0.8;
+            groundMat.bumpTexture = new Texture("https://playground.babylonjs.com/textures/floor.png", scene);
+            groundMat.bumpTexture.uScale = 10;
+            groundMat.bumpTexture.vScale = 10;
+            ground.material = groundMat;
+            ground.receiveShadows = true;
+
+            // Rain Particle System
+            const rainSystem = new ParticleSystem("rain", 2000, scene);
+            rainSystem.particleTexture = new Texture("rain_drop.png", scene);
+            rainSystem.emitter = new Vector3(0, 20, 0);
+            rainSystem.minEmitBox = new Vector3(-25, 0, -25);
+            rainSystem.maxEmitBox = new Vector3(25, 0, 25);
+            rainSystem.color1 = new Color3(0.7, 0.7, 0.8);
+            rainSystem.color2 = new Color3(0.5, 0.5, 0.6);
+            rainSystem.colorDead = new Color3(0.2, 0.2, 0.3);
+            rainSystem.minSize = 0.1;
+            rainSystem.maxSize = 0.2;
+            rainSystem.minLifeTime = 0.5;
+            rainSystem.maxLifeTime = 1.0;
+            rainSystem.emitRate = 1500;
+            rainSystem.blendMode = ParticleSystem.BLENDMODE_ONEONE;
+            rainSystem.gravity = new Vector3(0, -20, 0); // Fast falling
+            rainSystem.direction1 = new Vector3(0, -1, 0);
+            rainSystem.direction2 = new Vector3(0, -1, 0);
+            rainSystem.minEmitPower = 10;
+            rainSystem.maxEmitPower = 20;
+            rainSystem.start();
+
+            // Walls with PBR material
+            const wallMat = new PBRMaterial('wallMat', scene);
+            wallMat.albedoColor = new Color3(0.45, 0.42, 0.38);
+            wallMat.metallic = 0.0;
+            wallMat.roughness = 0.95;
+            wallMat.bumpTexture = new Texture("https://playground.babylonjs.com/textures/floor.png", scene);
+            
+            const wall1 = MeshBuilder.CreateBox('wall1', { width: 20, height: 3, depth: 0.5 }, scene);
+            wall1.position = new Vector3(0, 1.5, 10);
+            wall1.material = wallMat;
+            wall1.receiveShadows = true;
+            shadowGenerator.addShadowCaster(wall1);
+
+            const wall2 = MeshBuilder.CreateBox('wall2', { width: 0.5, height: 3, depth: 20 }, scene);
+            wall2.position = new Vector3(-10, 1.5, 0);
+            wall2.material = wallMat;
+            wall2.receiveShadows = true;
+            shadowGenerator.addShadowCaster(wall2);
+
+            const wall3 = MeshBuilder.CreateBox('wall3', { width: 0.5, height: 3, depth: 20 }, scene);
+            wall3.position = new Vector3(10, 1.5, 0);
+            wall3.material = wallMat;
+            wall3.receiveShadows = true;
+            shadowGenerator.addShadowCaster(wall3);
+
+            // Expanded city ring: distant buildings and streets around the scene
+            const cityBuildingMat = new PBRMaterial('cityBuildingMat', scene);
+            cityBuildingMat.albedoColor = new Color3(0.1, 0.12, 0.15);
+            cityBuildingMat.metallic = 0.1;
+            cityBuildingMat.roughness = 0.9;
+            cityBuildingMat.emissiveColor = new Color3(0.05, 0.05, 0.08);
+
+            const cityWindowMat = new PBRMaterial('cityWindowMat', scene);
+            cityWindowMat.albedoColor = new Color3(0.9, 0.9, 0.7);
+            cityWindowMat.emissiveColor = new Color3(0.8, 0.8, 0.6);
+            cityWindowMat.emissiveIntensity = 0.6;
+            cityWindowMat.metallic = 0.0;
+            cityWindowMat.roughness = 0.4;
+
+            const cityRadiusInner = 30;
+            const cityRadiusOuter = 55;
+            let buildingIndex = 0;
+
+            for (let ring = 0; ring < 2; ring++) {
+                const radius = ring === 0 ? cityRadiusInner : cityRadiusOuter;
+                const count = ring === 0 ? 18 : 28;
+
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 * i) / count;
+                    const width = 4 + Math.random() * 4;
+                    const depth = 4 + Math.random() * 4;
+                    const height = 8 + Math.random() * 16;
+
+                    const building = MeshBuilder.CreateBox(`cityBuilding_${buildingIndex++}`, {
+                        width,
+                        depth,
+                        height,
+                    }, scene);
+
+                    const x = Math.cos(angle) * radius;
+                    const z = Math.sin(angle) * radius;
+                    building.position = new Vector3(x, height / 2, z);
+                    building.rotation.y = angle + Math.PI / 2;
+
+                    // Slight color variation per building
+                    const tint = 0.02 + Math.random() * 0.05;
+                    const mat = cityBuildingMat.clone(`cityBuildingMat_${buildingIndex}`);
+                    mat.albedoColor = new Color3(
+                        cityBuildingMat.albedoColor.r + tint,
+                        cityBuildingMat.albedoColor.g + tint,
+                        cityBuildingMat.albedoColor.b + tint * 0.5
+                    );
+                    // Randomly light up some facades a bit more
+                    mat.emissiveColor = new Color3(
+                        cityBuildingMat.emissiveColor.r + Math.random() * 0.05,
+                        cityBuildingMat.emissiveColor.g + Math.random() * 0.05,
+                        cityBuildingMat.emissiveColor.b + Math.random() * 0.08
+                    );
+                    building.material = mat;
+                    building.receiveShadows = true;
+                    shadowGenerator.addShadowCaster(building);
+
+                    // Simple lit window band on one side
+                    const windowBand = MeshBuilder.CreateBox(`cityWindows_${buildingIndex}`, {
+                        width: width * 0.9,
+                        depth: 0.2,
+                        height: height * 0.5,
+                    }, scene);
+                    windowBand.position = new Vector3(
+                        x + Math.cos(angle) * (depth / 2 + 0.11),
+                        height * 0.6,
+                        z + Math.sin(angle) * (depth / 2 + 0.11)
+                    );
+                    windowBand.rotation.y = angle + Math.PI / 2;
+                    windowBand.material = cityWindowMat;
+                    windowBand.receiveShadows = false;
+                }
+            }
+
+            // Third distant skyline ring for extra depth
+            const cityRadiusFar = 85;
+            const farCount = 36;
+            for (let i = 0; i < farCount; i++) {
+                const angle = (Math.PI * 2 * i) / farCount;
+                const width = 6 + Math.random() * 6;
+                const depth = 6 + Math.random() * 6;
+                const height = 20 + Math.random() * 30;
+
+                const building = MeshBuilder.CreateBox(`cityBuilding_far_${i}`, {
+                    width,
+                    depth,
+                    height,
+                }, scene);
+
+                const x = Math.cos(angle) * cityRadiusFar;
+                const z = Math.sin(angle) * cityRadiusFar;
+                building.position = new Vector3(x, height / 2, z);
+                building.rotation.y = angle + Math.PI / 2;
+
+                const mat = cityBuildingMat.clone(`cityBuildingMat_far_${i}`);
+                const tint = 0.01 + Math.random() * 0.03;
+                mat.albedoColor = new Color3(
+                    cityBuildingMat.albedoColor.r + tint,
+                    cityBuildingMat.albedoColor.g + tint,
+                    cityBuildingMat.albedoColor.b + tint
+                );
+                mat.emissiveColor = new Color3(0.03, 0.03, 0.06);
+                building.material = mat;
+            }
+
+            // Perimeter streets: simple asphalt rings guiding the eye outward
+            const streetMat = new PBRMaterial('streetMat', scene);
+            streetMat.albedoColor = new Color3(0.05, 0.05, 0.06);
+            streetMat.roughness = 0.95;
+            streetMat.metallic = 0.0;
+
+            const innerStreet = MeshBuilder.CreateGround('innerStreet', {
+                width: cityRadiusInner * 2.4,
+                height: cityRadiusInner * 2.4,
+                subdivisions: 1,
+            }, scene);
+            innerStreet.position.y = 0.01;
+            innerStreet.material = streetMat;
+            innerStreet.receiveShadows = true;
+
+            const outerStreet = MeshBuilder.CreateGround('outerStreet', {
+                width: cityRadiusOuter * 2.4,
+                height: cityRadiusOuter * 2.4,
+                subdivisions: 1,
+            }, scene);
+            outerStreet.position.y = 0.0;
+            outerStreet.material = streetMat;
+            outerStreet.receiveShadows = true;
+
+            // Simple lane markings on inner street
+            const laneMat = new PBRMaterial('laneMat', scene);
+            laneMat.albedoColor = new Color3(0.9, 0.9, 0.75);
+            laneMat.emissiveColor = new Color3(0.8, 0.8, 0.6);
+            laneMat.emissiveIntensity = 0.4;
+            laneMat.roughness = 0.4;
+
+            for (let i = -3; i <= 3; i++) {
+                const line = MeshBuilder.CreateGround(`laneLine_${i}`, {
+                    width: 0.18,
+                    height: cityRadiusInner * 1.5,
+                    subdivisions: 1,
+                }, scene);
+                line.position = new Vector3(i * 3, 0.02, 0);
+                line.material = laneMat;
+                line.receiveShadows = false;
+            }
+
+            for (let i = -3; i <= 3; i++) {
+                const line = MeshBuilder.CreateGround(`laneLineZ_${i}`, {
+                    width: cityRadiusInner * 1.5,
+                    height: 0.18,
+                    subdivisions: 1,
+                }, scene);
+                line.position = new Vector3(0, 0.02, i * 3);
+                line.material = laneMat;
+                line.receiveShadows = false;
+            }
+
+            // Additional details - street lights
+            for (let i = 0; i < 3; i++) {
+                const pole = MeshBuilder.CreateCylinder(`pole${i}`, { diameter: 0.1, height: 3 }, scene);
+                pole.position = new Vector3(-8 + i * 8, 1.5, -8);
+                const poleMat = new PBRMaterial(`poleMat${i}`, scene);
+                poleMat.albedoColor = new Color3(0.1, 0.1, 0.12);
+                poleMat.metallic = 0.9;
+                poleMat.roughness = 0.3;
+                pole.material = poleMat;
+                shadowGenerator.addShadowCaster(pole);
+
+                const lampHead = MeshBuilder.CreateSphere(`lamp${i}`, { diameter: 0.3 }, scene);
+                lampHead.position = new Vector3(-8 + i * 8, 3.2, -8);
+                const lampMat = new PBRMaterial(`lampMat${i}`, scene);
+                lampMat.albedoColor = new Color3(1, 0.95, 0.8);
+                lampMat.emissiveColor = new Color3(0.8, 0.75, 0.6);
+                lampHead.material = lampMat;
+
+                const streetLight = new PointLight(`streetLight${i}`, lampHead.position, scene);
+                streetLight.intensity = 2.0;
+                streetLight.range = 12;
+                streetLight.diffuse = new Color3(1, 0.95, 0.8);
+            }
+
+            // Squad car parked just outside the main crime scene
+            const createSquadCar = (id, position) => {
+                const carRoot = new TransformNode(id, scene);
+                carRoot.position = position;
+
+                // Car body
+                const body = MeshBuilder.CreateBox(`${id}_body`, { width: 2.2, height: 0.6, depth: 4 }, scene);
+                body.parent = carRoot;
+                body.position.y = 0.45;
+                const bodyMat = new PBRMaterial(`${id}_bodyMat`, scene);
+                bodyMat.albedoColor = new Color3(0.05, 0.05, 0.1);
+                bodyMat.metallic = 0.5;
+                bodyMat.roughness = 0.4;
+                body.material = bodyMat;
+                shadowGenerator.addShadowCaster(body);
+
+                // Roof / cabin
+                const roof = MeshBuilder.CreateBox(`${id}_roof`, { width: 1.4, height: 0.6, depth: 2.2 }, scene);
+                roof.parent = carRoot;
+                roof.position.y = 0.95;
+                const roofMat = new PBRMaterial(`${id}_roofMat`, scene);
+                roofMat.albedoColor = new Color3(0.1, 0.1, 0.15);
+                roofMat.metallic = 0.3;
+                roofMat.roughness = 0.3;
+                roof.material = roofMat;
+                shadowGenerator.addShadowCaster(roof);
+
+                // Windows
+                const windowMat = new PBRMaterial(`${id}_windowMat`, scene);
+                windowMat.albedoColor = new Color3(0.2, 0.3, 0.4);
+                windowMat.metallic = 0.8;
+                windowMat.roughness = 0.1;
+                windowMat.alpha = 0.8;
+
+                const windshield = MeshBuilder.CreatePlane(`${id}_windshield`, { width: 1.3, height: 0.7 }, scene);
+                windshield.parent = carRoot;
+                windshield.position.set(0, 0.95, 1.25);
+                windshield.rotation.x = Math.PI / -9;
+                windshield.material = windowMat;
+
+                const rearWindow = MeshBuilder.CreatePlane(`${id}_rearWindow`, { width: 1.3, height: 0.7 }, scene);
+                rearWindow.parent = carRoot;
+                rearWindow.position.set(0, 0.95, -1.25);
+                rearWindow.rotation.x = Math.PI / 9;
+                rearWindow.rotation.y = Math.PI;
+                rearWindow.material = windowMat;
+
+                // Light bar
+                const barBase = MeshBuilder.CreateBox(`${id}_lightbar`, { width: 1.0, height: 0.15, depth: 0.4 }, scene);
+                barBase.parent = carRoot;
+                barBase.position.y = 1.25;
+                const barMat = new PBRMaterial(`${id}_lightbarMat`, scene);
+                barMat.albedoColor = new Color3(0.2, 0.2, 0.25);
+                barMat.roughness = 0.3;
+                barBase.material = barMat;
+
+                const barRed = MeshBuilder.CreateBox(`${id}_lightbarRed`, { width: 0.45, height: 0.16, depth: 0.4 }, scene);
+                barRed.parent = carRoot;
+                barRed.position.set(-0.27, 1.26, 0);
+                const redMat = new PBRMaterial(`${id}_redMat`, scene);
+                redMat.albedoColor = new Color3(1, 0.2, 0.2);
+                redMat.emissiveColor = new Color3(1, 0.2, 0.2);
+                redMat.emissiveIntensity = 1.5;
+                barRed.material = redMat;
+
+                const barBlue = MeshBuilder.CreateBox(`${id}_lightbarBlue`, { width: 0.45, height: 0.16, depth: 0.4 }, scene);
+                barBlue.parent = carRoot;
+                barBlue.position.set(0.27, 1.26, 0);
+                const blueMat = new PBRMaterial(`${id}_blueMat`, scene);
+                blueMat.albedoColor = new Color3(0.2, 0.4, 1);
+                blueMat.emissiveColor = new Color3(0.2, 0.4, 1);
+                blueMat.emissiveIntensity = 1.5;
+                barBlue.material = blueMat;
+
+                // Wheels
+                const wheelMat = new PBRMaterial(`${id}_wheelMat`, scene);
+                wheelMat.albedoColor = new Color3(0.05, 0.05, 0.05);
+                wheelMat.metallic = 0.9;
+                wheelMat.roughness = 0.3;
+
+                const wheelPositions = [
+                    new Vector3(0.9, 0.3, 1.4),
+                    new Vector3(-0.9, 0.3, 1.4),
+                    new Vector3(0.9, 0.3, -1.4),
+                    new Vector3(-0.9, 0.3, -1.4),
+                ];
+
+                wheelPositions.forEach((wp, idx) => {
+                    const wheel = MeshBuilder.CreateCylinder(`${id}_wheel_${idx}`, {
+                        diameter: 0.65,
+                        height: 0.3,
+                        tessellation: 12,
+                    }, scene);
+                    wheel.parent = carRoot;
+                    wheel.position = wp;
+                    wheel.rotation.z = Math.PI / 2;
+                    wheel.material = wheelMat;
+                    shadowGenerator.addShadowCaster(wheel);
+                });
+
+                // Small local lights for the bar
+                const redLight = new PointLight(`${id}_redLight`, barRed.position.add(new Vector3(-0.1, 0.05, 0)), scene);
+                redLight.intensity = 10;
+                redLight.range = 8;
+                redLight.diffuse = new Color3(1, 0.1, 0.1);
+
+                const blueLight = new PointLight(`${id}_blueLight`, barBlue.position.add(new Vector3(0.1, 0.05, 0)), scene);
+                blueLight.intensity = 10;
+                blueLight.range = 8;
+                blueLight.diffuse = new Color3(0.1, 0.3, 1);
+
+                return carRoot;
+            };
+
+            // Park the squad car just outside the active tape zone, facing the scene
+            const squadCar = createSquadCar("squadCar1", new Vector3(-5, 0, -10));
+            squadCar.rotation.y = Math.PI / 4;
+
+            // Add debris and clutter for realism
+            for (let i = 0; i < 25; i++) {
+                const type = Math.floor(Math.random() * 3);
+                let debris;
+                let mat = new PBRMaterial(`debrisMat${i}`, scene);
+                
+                if (type === 0) { // Crushed Can
+                    debris = MeshBuilder.CreateCylinder(`debris${i}`, { diameter: 0.1, height: 0.15, tessellation: 8 }, scene);
+                    debris.rotation.z = Math.PI / 2;
+                    debris.scaling.y = 0.7 + Math.random() * 0.3; // Random crush
+                    mat.albedoColor = new Color3(0.8, 0.1, 0.1);
+                    mat.metallic = 0.8;
+                    mat.roughness = 0.3;
+                } else if (type === 1) { // Paper trash
+                    debris = MeshBuilder.CreatePlane(`debris${i}`, { width: 0.2, height: 0.3 }, scene);
+                    mat.albedoColor = new Color3(0.9, 0.9, 0.9);
+                    mat.roughness = 0.8;
+                    debris.rotation.x = Math.PI / 2;
+                    debris.rotation.z = Math.random() * Math.PI;
+                    // Curl it slightly by using a second plane? No, keep simple
+                } else { // Cardboard box piece
+                    debris = MeshBuilder.CreateBox(`debris${i}`, { width: 0.3, height: 0.05, depth: 0.3 }, scene);
+                    mat.albedoColor = new Color3(0.5, 0.4, 0.3);
+                    mat.roughness = 0.9;
+                }
+
+                debris.position = new Vector3(
+                    Math.random() * 30 - 15,
+                    0.05,
+                    Math.random() * 30 - 15
+                );
+                debris.rotation = new Vector3(
+                    Math.random() * 0.2,
+                    Math.random() * Math.PI,
+                    Math.random() * 0.2
+                );
+                
+                debris.material = mat;
+                debris.receiveShadows = true;
+                shadowGenerator.addShadowCaster(debris);
+            }
+
+            // Evidence markers with detailed geometry
+            for (let i = 0; i < scenarioData.evidenceCount; i++) {
+                // Yellow plastic tent card
+                const marker = MeshBuilder.CreateCylinder(`evidence${i}`, { 
+                    diameter: 0.25, 
+                    height: 0.3, 
+                    tessellation: 3 
+                }, scene);
+                
+                marker.position = new Vector3(
+                    Math.random() * 15 - 7.5,
+                    0.13, // Half height approx
+                    Math.random() * 15 - 7.5
+                );
+                
+                // Lay it on its side to make a tent
+                marker.rotation.z = Math.PI / 2;
+                marker.rotation.y = Math.random() * Math.PI * 2;
+
+                const markerMat = new PBRMaterial(`markerMat${i}`, scene);
+                markerMat.albedoColor = new Color3(1, 0.85, 0); // Warning yellow
+                markerMat.metallic = 0.1;
+                markerMat.roughness = 0.2;
+                
+                // Add number texture
+                const texture = new DynamicTexture(`evidenceTex${i}`, {width: 128, height: 128}, scene);
+                const ctx = texture.getContext();
+                ctx.fillStyle = "#FFD700";
+                ctx.fillRect(0, 0, 128, 128);
+                ctx.fillStyle = "#000000";
+                ctx.font = "bold 80px Arial";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText((i + 1).toString(), 64, 64);
+                texture.update();
+                
+                markerMat.albedoTexture = texture;
+                marker.material = markerMat;
+                
+                marker.receiveShadows = true;
+                shadowGenerator.addShadowCaster(marker);
+                marker.metadata = { type: 'evidence', secured: false };
+            }
+
+            // Victims with composite body parts
+            for (let i = 0; i < scenarioData.victimCount; i++) {
+                const root = new TransformNode(`victimRoot${i}`, scene);
+                const x = Math.random() * 12 - 6;
+                const z = Math.random() * 12 - 6;
+                root.position.set(x, 0, z);
+                root.rotation.y = Math.random() * Math.PI * 2;
+
+                // Materials
+                const skinMat = new PBRMaterial(`skinMat${i}`, scene);
+                skinMat.albedoColor = new Color3(0.85, 0.7, 0.6);
+                skinMat.roughness = 0.6;
+                
+                const shirtMat = new PBRMaterial(`shirtMat${i}`, scene);
+                shirtMat.albedoColor = new Color3(Math.random()*0.5, Math.random()*0.5, Math.random()*0.5 + 0.5);
+                shirtMat.roughness = 0.9;
+                
+                const pantsMat = new PBRMaterial(`pantsMat${i}`, scene);
+                pantsMat.albedoColor = new Color3(0.2, 0.25, 0.35);
+                pantsMat.roughness = 0.8;
+
+                // Torso (Main interactable part)
+                const torso = MeshBuilder.CreateBox(`victim${i}`, { width: 0.45, height: 0.25, depth: 0.65 }, scene);
+                torso.parent = root;
+                torso.position.y = 0.125;
+                torso.material = shirtMat;
+                torso.receiveShadows = true;
+                shadowGenerator.addShadowCaster(torso);
+                
+                // Attach metadata to torso as it's the largest part
+                torso.metadata = { type: 'victim', helped: false };
+
+                // Head
+                const head = MeshBuilder.CreateSphere(`victimHead${i}`, { diameter: 0.25 }, scene);
+                head.parent = root;
+                head.position.z = 0.5;
+                head.position.y = 0.125;
+                head.material = skinMat;
+                shadowGenerator.addShadowCaster(head);
+
+                // Arms
+                const lArm = MeshBuilder.CreateBox(`lArm${i}`, { width: 0.15, height: 0.15, depth: 0.7 }, scene);
+                lArm.parent = root;
+                lArm.position.set(-0.35, 0.075, 0.1);
+                lArm.rotation.y = 0.3;
+                lArm.material = shirtMat;
+                shadowGenerator.addShadowCaster(lArm);
+
+                const rArm = MeshBuilder.CreateBox(`rArm${i}`, { width: 0.15, height: 0.15, depth: 0.7 }, scene);
+                rArm.parent = root;
+                rArm.position.set(0.35, 0.075, 0.1);
+                rArm.rotation.y = -0.3;
+                rArm.material = shirtMat;
+                shadowGenerator.addShadowCaster(rArm);
+
+                // Legs
+                const lLeg = MeshBuilder.CreateBox(`lLeg${i}`, { width: 0.18, height: 0.18, depth: 0.8 }, scene);
+                lLeg.parent = root;
+                lLeg.position.set(-0.15, 0.09, -0.75);
+                lLeg.rotation.y = -0.1;
+                lLeg.material = pantsMat;
+                shadowGenerator.addShadowCaster(lLeg);
+
+                const rLeg = MeshBuilder.CreateBox(`rLeg${i}`, { width: 0.18, height: 0.18, depth: 0.8 }, scene);
+                rLeg.parent = root;
+                rLeg.position.set(0.15, 0.09, -0.75);
+                rLeg.rotation.y = 0.1;
+                rLeg.material = pantsMat;
+                shadowGenerator.addShadowCaster(rLeg);
+            }
+
+            // NPCs - Cops and Civilians
+            const createCharacter = (id, type, x, z, rotation, metadata = {}) => {
+                const root = new TransformNode(id, scene);
+                root.position.set(x, 0, z);
+                root.rotation.y = rotation;
+                
+                // Attach metadata to root; we'll mirror this onto all meshes for reliable detection
+                const npcMetadata = { 
+                    type: 'npc', 
+                    role: type, 
+                    hasLeft: false,
+                    state: 'idle', // idle, wandering, leaving
+                    targetPos: null,
+                    startPos: new Vector3(x, 0, z),
+                    root: null,
+                    ...metadata 
+                };
+                npcMetadata.root = root;
+                root.metadata = npcMetadata;
+
+                // Materials
+                const skinMat = new PBRMaterial(id + "_skin", scene);
+                skinMat.albedoColor = new Color3(0.85, 0.7, 0.6);
+                skinMat.roughness = 0.6;
+                // Ensure faces/heads are always clearly visible
+                skinMat.metallic = 0.0;
+                skinMat.unlit = true;
+                skinMat.backFaceCulling = false;
+
+                const clothesMat = new PBRMaterial(id + "_clothes", scene);
+                clothesMat.roughness = 0.8;
+                
+                if (type === 'cop') {
+                    clothesMat.albedoColor = new Color3(1, 1, 1);
+                    clothesMat.albedoTexture = new Texture("police_uniform.png", scene);
+                } else {
+                    // Random civilian clothes
+                    clothesMat.albedoColor = new Color3(Math.random(), Math.random(), Math.random());
+                }
+                // Make clothing pop a bit under dark lighting
+                clothesMat.metallic = 0.0;
+                clothesMat.unlit = true;
+                clothesMat.backFaceCulling = false;
+
+                // Body parts - attach metadata to meshes for raycast detection
+                const body = MeshBuilder.CreateBox(id + "_body", { width: 0.5, height: 0.75, depth: 0.3 }, scene);
+                body.parent = root;
+                body.position.y = 1.1;
+                body.material = clothesMat;
+                body.metadata = npcMetadata; // Link metadata to mesh
+                shadowGenerator.addShadowCaster(body);
+
+                // Improved Head with Face Texture
+                const head = MeshBuilder.CreateBox(id + "_head", { width: 0.25, height: 0.3, depth: 0.25 }, scene);
+                head.parent = root;
+                head.position.y = 1.65;
+                head.material = skinMat;
+                head.metadata = npcMetadata;
+                shadowGenerator.addShadowCaster(head);
+
+                // Face Plane
+                const face = MeshBuilder.CreatePlane(id + "_face", { width: 0.25, height: 0.3 }, scene);
+                face.parent = head;
+                face.position.z = 0.126; // Slightly in front of head box
+                // Babylon planes default to facing +Z, so we don't need extra rotation here
+                const faceMat = new PBRMaterial(id + "_faceMat", scene);
+                faceMat.roughness = 0.5;
+                faceMat.metallic = 0;
+                faceMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+                faceMat.backFaceCulling = false;
+                // Make sure the face is always readable, even in dark lighting
+                faceMat.unlit = true;
+                faceMat.emissiveColor = new Color3(1, 1, 1);
+                faceMat.emissiveIntensity = 1.0;
+                
+                if (type === 'cop') {
+                    faceMat.albedoTexture = new Texture("cop_face.png", scene);
+                    faceMat.albedoTexture.hasAlpha = true;
+                } else {
+                    faceMat.albedoTexture = new Texture("civilian_face.png", scene);
+                    faceMat.albedoTexture.hasAlpha = true;
+                }
+                face.material = faceMat;
+                face.metadata = npcMetadata;
+
+                // Legs
+                const lLeg = MeshBuilder.CreateBox(id + "_lleg", { width: 0.18, height: 0.75, depth: 0.22 }, scene);
+                lLeg.parent = root;
+                lLeg.position.set(-0.15, 0.375, 0);
+                // Use same clothing material so civilians don't "disappear" due to dark pants
+                lLeg.material = clothesMat;
+                lLeg.metadata = npcMetadata;
+
+                const rLeg = MeshBuilder.CreateBox(id + "_rleg", { width: 0.18, height: 0.75, depth: 0.22 }, scene);
+                rLeg.parent = root;
+                rLeg.position.set(0.15, 0.375, 0);
+                rLeg.material = clothesMat;
+                rLeg.metadata = npcMetadata;
+
+                // Arms
+                const lArm = MeshBuilder.CreateBox(id + "_larm", { width: 0.15, height: 0.7, depth: 0.15 }, scene);
+                lArm.parent = root;
+                lArm.position.set(-0.35, 1.1, 0);
+                lArm.material = clothesMat;
+                lArm.metadata = npcMetadata;
+                
+                const rArm = MeshBuilder.CreateBox(id + "_rarm", { width: 0.15, height: 0.7, depth: 0.15 }, scene);
+                rArm.parent = root;
+                rArm.position.set(0.35, 1.1, 0);
+                rArm.material = clothesMat;
+                rArm.metadata = npcMetadata;
+
+                // Add Police Badge
+                if (type === 'cop') {
+                    const badge = MeshBuilder.CreatePlane(id + "Badge", { size: 0.12 }, scene);
+                    badge.position.set(0.1, 1.3, -0.16);
+                    badge.parent = root;
+                    const badgeMat = new PBRMaterial(id + "BadgeMat", scene);
+                    badgeMat.albedoColor = new Color3(1, 0.8, 0); // Gold
+                    badgeMat.metallic = 1.0;
+                    badge.material = badgeMat;
+                    // Cap
+                    const cap = MeshBuilder.CreateBox(id + "Cap", { width: 0.32, height: 0.1, depth: 0.35 }, scene);
+                    cap.position.set(0, 1.8, 0.05);
+                    cap.parent = root;
+                    cap.material = clothesMat;
+                }
+                
+                // Add "Look at" logic to civs to make them watch
+                scene.registerBeforeRender(() => {
+                    if (Math.random() > 0.99) {
+                        // Occasional shift
+                        root.rotation.y += (Math.random() - 0.5) * 0.5;
+                    }
+                });
+
+                return root;
+            };
+
+            // Dynamic NPC Spawning
+            scenarioData.npcs.forEach((npc, i) => {
+                const angle = (Math.PI * 2 * i) / scenarioData.npcs.length;
+                // Random position within donut shape (min 4, max 12 dist)
+                const dist = 5 + Math.random() * 7;
+                const x = Math.cos(angle) * dist;
+                const z = Math.sin(angle) * dist;
+                const rot = -angle - Math.PI/2;
+                
+                createCharacter(`npc_${i}`, npc.role, x, z, rot, npc);
+            });
+            
+            // Tape zone with holographic effect
+            const tapeZone = MeshBuilder.CreateBox('tapeZone', { width: 2, height: 0.2, depth: 2 }, scene);
+            tapeZone.position = new Vector3(-8, 0.1, -8);
+            const tapeZoneMat = new PBRMaterial('tapeZoneMat', scene);
+            tapeZoneMat.albedoColor = new Color3(1, 0.6, 0);
+            tapeZoneMat.emissiveColor = new Color3(0.4, 0.24, 0);
+            tapeZoneMat.emissiveIntensity = 0.3;
+            tapeZoneMat.alpha = 0.6;
+            tapeZoneMat.metallic = 0.2;
+            tapeZoneMat.roughness = 0.5;
+            tapeZone.material = tapeZoneMat;
+            tapeZone.receiveShadows = true;
+            tapeZone.metadata = { type: 'tape-zone', taped: false };
+
+            // Post-processing for realism
+            const pipeline = new DefaultRenderingPipeline("default", true, scene, [camera]);
+            pipeline.fxaaEnabled = true;
+            pipeline.samples = 4;
+            pipeline.imageProcessingEnabled = true;
+            pipeline.imageProcessing.toneMappingEnabled = true;
+            pipeline.imageProcessing.toneMappingType = 1; // ACES
+            pipeline.imageProcessing.exposure = 1.2;
+            pipeline.imageProcessing.contrast = 1.4; // High contrast
+            pipeline.bloomEnabled = true;
+            pipeline.bloomThreshold = 0.5;
+            pipeline.bloomWeight = 0.8; // Strong bloom for lights
+            pipeline.bloomKernel = 64;
+            pipeline.depthOfFieldEnabled = true;
+            pipeline.depthOfFieldBlurLevel = 0; // Subtle DOF
+            pipeline.grainEnabled = true;
+            pipeline.grain.intensity = 8; // Softer grain for better readability
+            pipeline.grain.animated = true;
+            
+            // Chromatic aberration toned down for comfort
+            pipeline.chromaticAberrationEnabled = true;
+            pipeline.chromaticAberration.aberrationAmount = 1;
+
+            // Player controls
+            const keys = {};
+            scene.onKeyboardObservable.add((kbInfo) => {
+                // Ignore game controls if chatting
+                if (gameState.isChatting) return;
+
+                const key = kbInfo.event.key.toLowerCase();
+                if (kbInfo.type === KeyboardEventTypes.KEYDOWN) {
+                    keys[key] = true;
+                    // Tool switching (1/2/3)
+                    if (key === '1') gameState.currentTool = 'evidence-bag';
+                    if (key === '2') gameState.currentTool = 'medical-kit';
+                    if (key === '3') gameState.currentTool = 'scene-tape';
+                    // E always interacts (talk/use)
+                    if (key === 'e') interact();
+                } else if (kbInfo.type === KeyboardEventTypes.KEYUP) {
+                    keys[key] = false;
+                }
+            });
+
+            // Mobile controls
+            if (isMobile) {
+                const nipplejs = await import('https://esm.sh/nipplejs@0.10.1');
+                const joystickContainer = document.createElement('div');
+                joystickContainer.id = 'joystick-zone';
+                document.body.appendChild(joystickContainer);
+
+                const joystick = nipplejs.default.create({
+                    zone: joystickContainer,
+                    mode: 'static',
+                    position: { left: '50%', top: '50%' },
+                    color: 'white',
+                    size: 100,
+                });
+
+                joystick.on('move', (_evt, data) => {
+                    const forward = Math.cos(data.angle.radian) * (data.distance / 50);
+                    const right = Math.sin(data.angle.radian) * (data.distance / 50);
+                    keys['w'] = forward > 0.3;
+                    keys['s'] = forward < -0.3;
+                    keys['a'] = right < -0.3;
+                    keys['d'] = right > 0.3;
+                });
+
+                joystick.on('end', () => {
+                    keys['w'] = keys['s'] = keys['a'] = keys['d'] = false;
+                });
+
+                let lastTouchX = 0, lastTouchY = 0, touchActive = false;
+                canvas.addEventListener('touchstart', (e) => {
+                    if (e.touches.length > 0) {
+                        lastTouchX = e.touches[0].clientX;
+                        lastTouchY = e.touches[0].clientY;
+                        touchActive = true;
+                    }
+                });
+                canvas.addEventListener('touchmove', (e) => {
+                    if (!touchActive || e.touches.length === 0) return;
+                    const deltaX = e.touches[0].clientX - lastTouchX;
+                    const deltaY = e.touches[0].clientY - lastTouchY;
+                    camera.rotation.y += deltaX * 0.003;
+                    camera.rotation.x += deltaY * 0.003;
+                    camera.rotation.x = Math.max(-Math.PI / 2.5, Math.min(Math.PI / 2.5, camera.rotation.x));
+                    lastTouchX = e.touches[0].clientX;
+                    lastTouchY = e.touches[0].clientY;
+                });
+                canvas.addEventListener('touchend', () => touchActive = false);
+            } else {
+                // Pointer lock for mouse control (desktop)
+                canvas.addEventListener('click', () => {
+                    const requestPointerLock = canvas.requestPointerLock || 
+                        canvas.mozRequestPointerLock || 
+                        canvas.webkitRequestPointerLock;
+                    if (requestPointerLock) {
+                        requestPointerLock.call(canvas);
+                    }
+                });
+
+                // Custom mouse-look handler with clamped vertical rotation
+                const onMouseMove = (e) => {
+                    if (document.pointerLockElement !== canvas || gameState.isChatting) return;
+                    const sensitivity = 0.003;
+                    camera.rotation.y += e.movementX * sensitivity;
+                    camera.rotation.x += e.movementY * sensitivity;
+
+                    // Clamp vertical rotation to avoid flipping over
+                    const maxPitch = Math.PI / 2.5;
+                    if (camera.rotation.x > maxPitch) camera.rotation.x = maxPitch;
+                    if (camera.rotation.x < -maxPitch) camera.rotation.x = -maxPitch;
+                };
+                document.addEventListener('mousemove', onMouseMove);
+            }
+
+            // Movement & NPC Logic
+            scene.onBeforeRenderObservable.add(() => {
+                // Update NPC behavior (operate on NPC root nodes so bodies stay together)
+                const processedRoots = new Set();
+                scene.meshes.forEach(mesh => {
+                    if (!mesh.metadata || mesh.metadata.type !== 'npc') return;
+
+                    const npcRoot = mesh.metadata.root || mesh;
+                    if (processedRoots.has(npcRoot)) return;
+                    processedRoots.add(npcRoot);
+
+                    const md = npcRoot.metadata || mesh.metadata;
+
+                    // --- LEAVING STATE ---
+                    if (md.state === 'leaving') {
+                        const speed = 0.08;
+                        const direction = npcRoot.position.subtract(Vector3.Zero()).normalize();
+                        direction.y = 0;
+                        npcRoot.position.addInPlace(direction.scale(speed));
+                        npcRoot.rotation.y = Math.atan2(direction.x, direction.z);
+
+                        // Bobbing
+                        const bob = Math.sin(Date.now() * 0.015) * 0.05;
+                        const body = npcRoot.getChildren().find(m => m.name.includes('body'));
+                        if (body) body.position.y = 1.1 + bob;
+
+                        if (Vector3.DistanceSquared(npcRoot.position, Vector3.Zero()) > 50 * 50) {
+                            npcRoot.getChildMeshes().forEach(m => m.dispose());
+                            npcRoot.dispose();
+                        }
+                    }
+                    
+                    // --- CIVILIAN WANDERING ---
+                    else if (md.role === 'civilian' && !gameState.isChatting && !md.hasLeft) {
+                        // Randomly decide to wander into scene if idle
+                        if (md.state === 'idle' && Math.random() < 0.002) {
+                            md.state = 'wandering';
+                            // Pick a target near the center (crime scene)
+                            md.targetPos = new Vector3(
+                                (Math.random() - 0.5) * 10,
+                                0,
+                                (Math.random() - 0.5) * 10
+                            );
+                        }
+
+                        if (md.state === 'wandering' && md.targetPos) {
+                            const moveDir = md.targetPos.subtract(npcRoot.position).normalize();
+                            const dist = Vector3.DistanceSquared(npcRoot.position, md.targetPos);
+
+                            if (dist > 0.5 * 0.5) {
+                                npcRoot.position.addInPlace(moveDir.scale(0.04)); // Walk slowly
+                                npcRoot.rotation.y = Math.atan2(moveDir.x, moveDir.z);
+
+                                // Bobbing
+                                const bob = Math.sin(Date.now() * 0.01) * 0.03;
+                                const body = npcRoot.getChildren().find(m => m.name.includes('body'));
+                                if (body) body.position.y = 1.1 + bob;
+
+                                // Check if they breached perimeter (distance < 6 from center roughly)
+                                if (
+                                    Vector3.DistanceSquared(npcRoot.position, Vector3.Zero()) < 6 * 6 &&
+                                    !gameState.breachWarningGiven
+                                ) {
+                                    gameState.breachWarningGiven = true;
+                                    radioSystem.trigger('breach');
+                                    // Reset warning after delay
+                                    setTimeout(() => (gameState.breachWarningGiven = false), 15000);
+                                }
+                            } else {
+                                // Reached target, go back to idle
+                                md.state = 'idle';
+                            }
+                        } else {
+                            // Default Idle behavior - look at player if close
+                            if (Vector3.DistanceSquared(camera.position, npcRoot.position) < 8 * 8) {
+                                const target = new Vector3(
+                                    camera.position.x,
+                                    npcRoot.position.y,
+                                    camera.position.z
+                                );
+                                npcRoot.lookAt(target);
+                            }
+                        }
+                    }
+
+                    // --- COPS & OTHER IDLE ---
+                    else if (!md.hasLeft && !gameState.isChatting) {
+                        if (Vector3.DistanceSquared(camera.position, npcRoot.position) < 8 * 8) {
+                            const target = new Vector3(
+                                camera.position.x,
+                                npcRoot.position.y,
+                                camera.position.z
+                            );
+                            npcRoot.lookAt(target);
+                        }
+                    }
+                });
+
+                if (gameState.isChatting) return; // Freeze player movement during chat
+
+                const speed = keys['shift'] ? 0.3 : 0.15; // Increased base speed
+                const cameraDirection = camera.getDirection(Vector3.Forward());
+                const cameraRight = camera.getDirection(Vector3.Right());
+                
+                // Ensure movement stays on XZ plane mostly
+                cameraDirection.y = 0;
+                cameraRight.y = 0;
+                cameraDirection.normalize();
+                cameraRight.normalize();
+
+                if (keys['w']) camera.position.addInPlace(cameraDirection.scale(speed));
+                if (keys['s']) camera.position.addInPlace(cameraDirection.scale(-speed));
+                if (keys['a']) camera.position.addInPlace(cameraRight.scale(-speed));
+                if (keys['d']) camera.position.addInPlace(cameraRight.scale(speed));
+                
+                if (camera.position.y < 1.7) camera.position.y = 1.7;
+
+                // Check for nearby objects
+                let closestMesh = null;
+                let closestDistanceSq = Infinity;
+                const maxRangeSq = 3 * 3;
+                for (const mesh of scene.meshes) {
+                    if (!mesh.metadata?.type || mesh.metadata.hasLeft) continue;
+                    // Don't detect if hidden/left
+                    if (mesh.metadata.hasLeft || mesh.metadata.type === 'npc' && mesh.metadata.hasLeft) continue;
+
+                    const distanceSq = Vector3.DistanceSquared(camera.position, mesh.position);
+                    if (distanceSq < maxRangeSq && distanceSq < closestDistanceSq) {
+                        if ((mesh.metadata.type === 'evidence' && !mesh.metadata.secured) ||
+                            (mesh.metadata.type === 'victim' && !mesh.metadata.helped) ||
+                            (mesh.metadata.type === 'tape-zone' && !mesh.metadata.taped) ||
+                            (mesh.metadata.type === 'npc')) {
+                            closestDistanceSq = distanceSq;
+                            closestMesh = mesh;
+                        }
+                    }
+                }
+                gameState.nearbyObject = closestMesh?.metadata?.type || null;
+                updateUI();
+            });
+
+            window.interact = () => {
+                const meshes = scene.meshes;
+                // Find closest mesh again to be safe
+                let targetMesh = null;
+                let minDstSq = 3 * 3;
+                
+                for (const mesh of meshes) {
+                    if (!mesh.metadata?.type || mesh.metadata.hasLeft) continue;
+                    const dSq = Vector3.DistanceSquared(camera.position, mesh.position);
+                    if (dSq < minDstSq) {
+                        minDstSq = dSq;
+                        targetMesh = mesh;
+                    }
+                }
+
+                if (targetMesh) {
+                    const mesh = targetMesh;
+                    if (mesh.metadata.type === 'npc') {
+                        window.startChat(mesh);
+                    } else if (mesh.metadata.type === 'evidence' && !mesh.metadata.secured && gameState.currentTool === 'evidence-bag') {
+                            mesh.metadata.secured = true;
+                            mesh.dispose();
+                            gameState.score += 100;
+                            const obj = gameState.objectives[0];
+                            obj.current++;
+                            obj.description = `Secure all evidence (${obj.current}/${obj.total})`;
+                            if (obj.current >= obj.total) obj.completed = true;
+                            
+                            // Trigger radio event
+                            radioSystem.trigger('evidence');
+                            
+                        } else if (mesh.metadata.type === 'victim' && !mesh.metadata.helped && gameState.currentTool === 'medical-kit') {
+                            if (gameState.inventory.medicalKits > 0) {
+                                mesh.metadata.helped = true;
+                                const mat = mesh.material;
+                                if (mat) mat.albedoColor = new Color3(0.5, 0.8, 0.5);
+                                gameState.inventory.medicalKits--;
+                                gameState.score += 150;
+                                const obj = gameState.objectives[1];
+                                obj.current++;
+                                obj.description = `Provide medical aid (${obj.current}/${obj.total})`;
+                                if (obj.current >= obj.total) obj.completed = true;
+                                
+                                // Trigger radio event
+                                radioSystem.trigger('victim');
+                            }
+                        } else if (mesh.metadata.type === 'tape-zone' && !mesh.metadata.taped && gameState.currentTool === 'scene-tape') {
+                            if (gameState.inventory.sceneTape > 0) {
+                                mesh.metadata.taped = true;
+                                const mat = mesh.material;
+                                if (mat) {
+                                    mat.albedoColor = new Color3(1, 1, 0);
+                                    mat.emissiveColor = new Color3(0.6, 0.6, 0);
+                                    mat.emissiveIntensity = 0.8;
+                                    mat.alpha = 1;
+                                }
+                                gameState.inventory.sceneTape--;
+                                gameState.score += 200;
+                                gameState.objectives[2].completed = true;
+                                
+                                // Trigger radio event
+                                radioSystem.trigger('tape');
+                            }
+                        }
+                    }
+                
+                updateUI();
+            };
+
+            // Timer
+            setInterval(() => {
+                if (gameState.isGameOver) return;
+                gameState.timeRemaining--;
+                if (gameState.timeRemaining <= 0) {
+                    gameState.isGameOver = true;
+                    showGameOver();
+                }
+                updateUI();
+            }, 1000);
+
+            // Render loop
+            engine.runRenderLoop(() => {
+                scene.render();
+            });
+
+            window.addEventListener('resize', () => engine.resize());
+            
+            updateUI();
+        };
+    </script>
+</body>
+</html>
+

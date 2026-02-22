@@ -1,0 +1,35 @@
+{
+  "name": "crime-scene-management-game",
+  "version": "1.0.0",
+  "description": "Browser-based first-person crime scene management game using Babylon.js and React",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "serve": "vite preview"
+  },
+  "keywords": [
+    "babylonjs",
+    "react",
+    "typescript",
+    "game",
+    "crime-scene",
+    "first-person"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "dependencies": {
+    "@babylonjs/core": "^8.0.0",
+    "@babylonjs/loaders": "^8.0.0",
+    "@babylonjs/havok": "^8.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.0.28",
+    "@types/react-dom": "^18.0.11",
+    "typescript": "^5.0.4",
+    "vite": "^4.3.9",
+    "@vitejs/plugin-react": "^3.1.0"
+  }
+}
